@@ -1,0 +1,14 @@
+{
+  "name": "rulrr-team",
+  "description": "Rulrr's team plugins for Claude Code. Add with: claude plugin marketplace add rulrr/claude-plugins",
+  "owner": {
+    "name": "Rulrr"
+  },
+  "plugins": [
+    {
+      "name": "rulrr-video",
+      "source": "./plugins/rulrr-video",
+      "description": "Make a voiced Remotion video ad on your own Claude plan and render it through the Lobby as a Content Library draft"
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+import {z} from 'zod';
+import {FORMAT_IDS} from './safe-zones';
+import {FPS, maxFrames, timeline} from './timing';
+
+// The video's inputs (HM-3626). Every word on screen and every spoken line comes in here, so the
+// Studio shows them as editable props and the checks below run before a frame is drawn.
+
+const DASHES = /[\u2013\u2014]/;
+const ARABIC_SCRIPT = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
+
+/** On-screen copy: Roman Urdu, often mixed with English. No em or en dashes. */
+const onScreen = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((s) => !DASHES.test(s), 'No em or en dashes in copy');
+
+export const sceneSchema = z.object({
+  /** Short id, also the clip's file name: public/voice/<id>.mp3. */
+  id: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/, 'Lowercase letters, digits and hyphens'),
+  /** The big line on screen, in Roman Urdu. */
+  headline: onScreen(80),
+  /** The Roman Urdu form of what the voice says, burned in as timed captions. Empty for none. */
+  caption: z.string().trim().max(240).refine((s) => !DASHES.test(s), 'No em or en dashes in copy'),
+  /** The spoken line in Urdu script, exactly as sent to voice_generate. */
+  spoken: z
+    .string()
+    .trim()
+    .min(1)
+    .max(240)
+    .refine((s) => ARABIC_SCRIPT.test(s), 'The spoken line is written in Urdu script')
+    .refine((s) => !DASHES.test(s), 'No em or en dashes in copy'),
+  /** The clip inside public/, such as voice/hook.mp3. Null keeps the scene silent (before voicing). Never a URL. */
+  clip: z
+    .string()
+    .regex(/^voice\/[a-z0-9][a-z0-9._-]*\.(mp3|wav|m4a)$/, 'A file in public/voice/, never a URL')
+    .nullable(),
+  /** When speech ends in the clip, in milliseconds, from voice_generate's speech-to-text check. */
+  speechEndMs: z.int().min(200).max(20_000),
+  /** Frames the scene's animation needs whatever the voice does. */
+  minFrames: z.int().min(1).max(600).optional(),
+  /** Extra hold after the pad, in milliseconds (the last scene's call to action). */
+  holdMs: z.int().min(0).max(5_000).optional(),
+});
+
+export const videoSchema = z
+  .object({
+    format: z.enum(FORMAT_IDS as [string, ...string[]]),
+    /** Show each scene's caption as burned-in captions for sound-off viewers. */
+    captions: z.boolean(),
+    scenes: z.array(sceneSchema).min(1).max(12),
+  })
+  .superRefine((input, ctx) => {
+    const ids = new Set<string>();
+    input.scenes.forEach((s, i) => {
+      if (ids.has(s.id)) ctx.addIssue({code: 'custom', path: ['scenes', i, 'id'], message: `Scene id ${s.id} is used twice`});
+      ids.add(s.id);
+    });
+    const {total} = timeline(input.scenes, {fps: FPS});
+    if (total > maxFrames(FPS)) {
+      ctx.addIssue({code: 'custom', path: ['scenes'], message: `The voice makes the video ${total} frames long; the Lobby renders at most ${maxFrames(FPS)}`});
+    }
+  });
+
+export type Scene = z.infer<typeof sceneSchema>;
+export type VideoInput = z.infer<typeof videoSchema>;

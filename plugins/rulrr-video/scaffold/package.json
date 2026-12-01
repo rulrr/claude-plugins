@@ -1,0 +1,32 @@
+{
+  "name": "rulrr-video-scaffold",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Starting point for a Rulrr video made in Claude Code (HM-3626). Remotion and every @remotion/* package stay pinned to exactly 4.0.537, the version the Lobby's render lane runs.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "check": "node scripts/check-versions.mjs && node scripts/check-rules.mjs",
+    "prebundle": "npm run check",
+    "bundle": "remotion bundle src/index.ts --out-dir=build",
+    "postbundle": "node scripts/check-bundle.mjs build",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node --import tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.537",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "remotion": "4.0.537",
+    "zod": "4.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.2",
+    "@types/react": "19.3.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}

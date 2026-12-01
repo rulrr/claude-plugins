@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {videoSchema} from '../src/lib/schema';
+import {script} from '../src/script';
+
+const scene = script.scenes[0]!;
+
+test('the starting script is valid', () => {
+  assert.equal(videoSchema.safeParse(script).success, true);
+});
+
+test('the spoken line must be Urdu script, the screen takes Roman Urdu', () => {
+  const bad = {...script, scenes: [{...scene, spoken: 'Dukaan aap chalate hain'}]};
+  assert.equal(videoSchema.safeParse(bad).success, false);
+});
+
+test('a clip is a file in public/voice/, never a URL', () => {
+  assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, clip: 'voice/hook.mp3'}]}).success, true);
+  for (const clip of ['https://example.org/hook.mp3', '../hook.mp3', 'music/song.mp3']) {
+    assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, clip}]}).success, false, clip);
+  }
+});
+
+test('em dashes are refused on screen', () => {
+  assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, headline: 'Abhi \u2014 karein'}]}).success, false);
+});
+
+test('scene ids are unique', () => {
+  assert.equal(videoSchema.safeParse({...script, scenes: [scene, scene]}).success, false);
+});
+
+test('a voice that runs past 90 seconds is refused', () => {
+  const long = Array.from({length: 6}, (_, i) => ({...scene, id: `s${i}`, speechEndMs: 16_000}));
+  assert.equal(videoSchema.safeParse({...script, scenes: long}).success, false);
+});

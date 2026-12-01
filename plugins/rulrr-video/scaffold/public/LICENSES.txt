@@ -1,0 +1,12 @@
+Licences for everything in public/ that this video did not make itself.
+
+Fonts (each folder carries its own licence file):
+- fonts/poppins/: Poppins, SIL Open Font License 1.1, see fonts/poppins/OFL.txt
+- fonts/noto-nastaliq-urdu/: Noto Nastaliq Urdu, SIL Open Font License 1.1, see fonts/noto-nastaliq-urdu/OFL.txt
+
+Voice clips (voice/): made by the Lobby's voice_generate on the company ElevenLabs account.
+
+Music and sound effects: none. Add a line per file before you use one, with the file path in
+public/, where it came from, and the licence that allows it in paid ads. For example:
+- music/upbeat-loop.mp3: <library and track>, <licence that covers paid social ads>
+A file in public/ outside voice/ that is audio and not named here fails npm run check.
