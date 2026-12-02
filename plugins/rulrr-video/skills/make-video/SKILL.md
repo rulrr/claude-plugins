@@ -1,20 +1,22 @@
 ---
 name: make-video
-description: Make a voiced Rulrr video ad with Remotion 4.0.537 and the Lobby. Gets the script from the Lobby's own film writer (video_script, fact-checked against the business's room; Urdu script spoken, Roman Urdu on screen), voices each scene with the Lobby's voice_generate, times scenes to the measured speech end, previews in Remotion Studio, bundles, uploads and renders through the Lobby so the video lands in the Content Library as a draft.
+description: Make a voiced Rulrr video ad with Remotion 4.0.537 and the Lobby. Gets the script from the Lobby's own film writer (video_script, fact-checked against the business's room; Urdu script spoken, Roman Urdu on screen), voices each scene with the Lobby's voice_generate, can add Lobby characters, Kling moving shots and talking avatars (video_character, video_clip, video_avatar), times scenes to the measured speech end, previews in Remotion Studio, bundles, uploads and renders through the Lobby so the video lands in the Content Library as a draft.
 when_to_use: Use when someone asks for a video, Reel, Story or video ad for Rulrr or a Rulrr market, or wants to voice, preview, render or file a Remotion video through the Lobby.
 ---
 
 # Make a video with the Lobby
 
 You build the video on this person's computer and Claude plan. The Lobby does only the steps that
-need company keys: the voice (ElevenLabs) and the render (Remotion Lambda). Every call runs under
+need company keys: the voice (ElevenLabs), characters, moving shots and talking avatars (Gemini
+and Kling), and the render (Remotion Lambda). Every call runs under
 the person's own Lobby login and shows in the Lobby's audit log under their name. Every finished
 video is a draft in the Content Library until a person approves it there. Nothing here publishes,
 approves or spends ad money, and you never try to.
 
 The Lobby tools come from this plugin's `lobby` MCP server (https://lobby.rulrr.com/api/mcp):
 `video_script_goals`, `video_script`, `video_script_status`, `video_script_revise`, `voice_list`,
-`voice_generate`, `video_site_upload`, `video_site_commit`, `video_render`, `video_status`, and
+`voice_generate`, `video_character`, `video_clip`, `video_avatar`, `video_clip_status`,
+`video_site_upload`, `video_site_commit`, `video_render`, `video_status`, and
 `query`, `room_read` and `business_learn` for the business. The first call opens the person's browser to sign in to the Lobby; if a tool
 answers unauthorized or forbidden, ask them to run `/mcp`, pick this plugin's `lobby` server and sign
 in again. They need the Lobby permission to make videos (content.video.create); an admin grants
@@ -153,6 +155,42 @@ comes back from the cache at no cost, so only lines you changed are voiced again
 
 If `voice_generate` refuses for quota or balance, tell the person the reason it gives and stop.
 
+## 4a. Characters, moving shots and talking avatars (optional)
+
+Only when the person wants people or movement on screen. Each one costs real money (a Kling
+second is $0.28, a talking second $0.35) and counts against the person's daily clip caps (6 clips
+or avatars and 60 Kling seconds by default, and a company cap above them), so confirm with the
+person before each, and never make one they did not ask for.
+
+1. A character: call `video_character` with a fresh `requestId` and `look` (in English: age,
+   clothes, expression, what they do), and `entityId` for the business they work at, or `actorId`
+   to reuse a film actor (`film_actors`). No real or famous people.
+2. A moving shot: call `video_clip` with a fresh `requestId`, an `imageFileId` (the character's
+   `fileId`, or a business photo from `room_read` that is real and has no lettering), `motion`
+   (one or two English sentences on what moves) and `seconds` (5 or 10).
+3. A talking character: voice the line with `voice_generate` first, then call `video_avatar` with
+   the character's `fileId` as `imageFileId`, the line's `clipId` as `voiceClipId`, and an optional
+   `direction` about manner. The clip is as long as the voice, 20 seconds at most (the longest line a scene takes).
+4. Each answers at once with a `jobId`. Call `video_clip_status` every 30 seconds until `state` is
+   `done` (a character in under a minute, a clip in five to ten), `failed` or `stopped`. After a
+   timeout, check the status or ask again with the same `requestId`; never ask with a new one for
+   the same thing, which would pay twice.
+5. Download right away (the link lasts 15 minutes; `video_clip_status` again gives a fresh one):
+   `curl -fsS -o public/clips/<name>.mp4 "<url>"`. A character still you want on screen as it is
+   goes to `public/characters/<name>.png`.
+6. In `src/script.ts` set the scene's `video` to `'clips/<name>.mp4'`. For a talking avatar also
+   set `videoSound` to true and `clip` to null (the avatar carries the voice), and keep the line's
+   `speechEndMs`. `Video.tsx` plays it with `<OffthreadVideo>` behind the words.
+
+Never ask for words, subtitles, captions or a logo in a prompt (`clip_prompt_has_text`): Kling
+draws them as gibberish, so words always go on in Remotion. A photo with lettering is refused
+(`clip_image_has_text`). `clip_quota_reached` and `model_budget_reached` are reported to the person
+as they are. `clip_provider_busy` means Kling is at its own limit: nothing was charged; ask again
+in a few minutes with a new `requestId`. A clip is a file for this video, never published: it
+reaches people only inside the rendered draft a person approves. `npm run check` takes `.mp4`
+files in `public/clips/` up to 20 MB each and all of `public/` up to 45 MB, so the bundle zips
+under 50 MB: use two or three short clips, not ten.
+
 ## 5. Timing
 
 Scene length comes from the voice: lead frames, then the speech up to its measured end, then a
@@ -164,7 +202,8 @@ If the total goes past 90 seconds, shorten lines.
 ## 6. Build the scenes
 
 Edit `src/Video.tsx`: a scene per entry, text inside `SafeArea`, `Captions` when `captions` is on,
-the clip in a `Sequence` from `LEAD_FRAMES`. Use `URDU_FONT` with `dir="rtl"` for any Urdu script
+the clip in a `Sequence` from `LEAD_FRAMES`, a Lobby clip in `<OffthreadVideo>` (the scaffold's
+`SceneVideo`; never `<Video>` with a URL). Use `URDU_FONT` with `dir="rtl"` for any Urdu script
 on screen. Animate with `spring` and `interpolate` from `remotion`. Images and logos go in
 `public/` and load with `staticFile()`.
 

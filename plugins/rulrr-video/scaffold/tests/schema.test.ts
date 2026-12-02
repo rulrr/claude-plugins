@@ -21,6 +21,16 @@ test('a clip is a file in public/voice/, never a URL', () => {
   }
 });
 
+test('a scene video is an .mp4 in public/clips/, and a talking one carries the voice instead of a clip', () => {
+  assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, video: 'clips/hook.mp4'}]}).success, true);
+  assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, video: 'clips/talk.mp4', videoSound: true, clip: null}]}).success, true);
+  for (const video of ['https://example.org/a.mp4', 'voice/hook.mp4', 'clips/a.mov', '../clips/a.mp4']) {
+    assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, video}]}).success, false, video);
+  }
+  assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, video: 'clips/talk.mp4', videoSound: true, clip: 'voice/hook.mp3'}]}).success, false, 'two voices at once');
+  assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, videoSound: true}]}).success, false, 'sound with no video');
+});
+
 test('em dashes are refused on screen', () => {
   assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, headline: 'Abhi \u2014 karein'}]}).success, false);
 });
