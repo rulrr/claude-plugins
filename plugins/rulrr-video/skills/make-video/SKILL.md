@@ -205,11 +205,18 @@ fix whatever they report, never skip them. Zip the contents of `build/`, not the
 
 ## 10. Render
 
-Call `video_render` with the site id and the composition id (such as `Video-9x16`). The Lobby
-checks the composition's limits (90 seconds, 1080x1920 or 1920x1080 at most, 60 fps, h264) and
-returns a job id. Then call `video_status` with the job id every 10 to 15 seconds until it
-reports the video filed, with its download link and Content Library asset id. A render failure
-or a refusal for caps comes with a reason: report it, do not retry in a loop.
+Call `video_render` with a fresh `requestId`, the site id, `compositionId` and `inputProps`, and
+nothing else. Always pass `compositionId`: the scaffold has one composition per format
+(`Video-9x16`, `Video-4x5` and `Video-1x1`), so leaving it out is refused with `composition_required`, which
+names the ids the site has. Never pass `market`, `voiceId`, `templateId`, `version` or `inputs`
+on a site render: those are for templates, and a market is refused with `market_not_for_site`
+(the voice was already checked when `voice_generate` made the clips). The Lobby checks the
+composition's limits (90 seconds, 1080x1920 or 1920x1080 at most, 60 fps, h264) and returns a
+job id. Then call `video_status` with the job id every 10 to 15 seconds until it reports the
+video filed, with its download link and Content Library asset id. Each call reads the render's
+progress live, and a finished render is filed within that call or the next, so a render that
+reads "rendering" is still working: never render it again. A render failure or a refusal for
+caps comes with a reason: report it, do not retry in a loop.
 
 ## 11. Review the draft
 
