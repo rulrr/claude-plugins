@@ -37,6 +37,17 @@ export const sceneSchema = z.object({
     .string()
     .regex(/^voice\/[a-z0-9][a-z0-9._-]*\.(mp3|wav|m4a)$/, 'A file in public/voice/, never a URL')
     .nullable(),
+  /**
+   * A moving picture behind the scene (HM-3690): a Kling clip or talking avatar from the Lobby's
+   * video_clip or video_avatar, downloaded into public/clips/. Never a URL.
+   */
+  video: z
+    .string()
+    .regex(/^clips\/[a-z0-9][a-z0-9._-]*\.mp4$/, 'An .mp4 in public/clips/, never a URL')
+    .nullable()
+    .optional(),
+  /** The video's own sound plays: a talking avatar carries the voice, so its scene has no clip. */
+  videoSound: z.boolean().optional(),
   /** When speech ends in the clip, in milliseconds, from voice_generate's speech-to-text check. */
   speechEndMs: z.int().min(200).max(20_000),
   /** Frames the scene's animation needs whatever the voice does. */
@@ -55,6 +66,8 @@ export const videoSchema = z
   .superRefine((input, ctx) => {
     const ids = new Set<string>();
     input.scenes.forEach((s, i) => {
+      if (s.videoSound && !s.video) ctx.addIssue({code: 'custom', path: ['scenes', i, 'videoSound'], message: 'videoSound needs a video'});
+      if (s.videoSound && s.clip) ctx.addIssue({code: 'custom', path: ['scenes', i, 'clip'], message: 'A talking avatar carries its own voice: set clip to null'});
       if (ids.has(s.id)) ctx.addIssue({code: 'custom', path: ['scenes', i, 'id'], message: `Scene id ${s.id} is used twice`});
       ids.add(s.id);
     });

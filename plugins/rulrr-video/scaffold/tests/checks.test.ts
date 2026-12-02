@@ -108,6 +108,41 @@ test('the rules check refuses unlicensed music but takes voice clips and listed 
   assert.equal(r.code, 0, r.out);
 });
 
+// HM-3690: the Lobby's Kling clips are bundled from public/clips/; clips do not compress, so they are sized
+const MB = 1024 * 1024;
+test('the rules check takes Lobby clips in public/clips/ and refuses other video types, unlisted footage and oversized files', () => {
+  const dir = copy();
+  writeFileSync(join(dir, 'public', 'clips', 'hook.mp4'), Buffer.alloc(2 * MB));
+  let r = run('check-rules.mjs', dir);
+  assert.equal(r.code, 0, r.out);
+
+  writeFileSync(join(dir, 'public', 'clips', 'raw.mov'), 'x');
+  mkdirSync(join(dir, 'public', 'footage'));
+  writeFileSync(join(dir, 'public', 'footage', 'stock.mp4'), 'x');
+  writeFileSync(join(dir, 'public', 'clips', 'long.mp4'), Buffer.alloc(21 * MB));
+  r = run('check-rules.mjs', dir);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /public\/clips\/raw\.mov is not an \.mp4/);
+  assert.match(r.out, /public\/footage\/stock\.mp4 is not a Lobby clip/);
+  assert.match(r.out, /public\/clips\/long\.mp4 is 21\.0 MB; a video file may be at most 20\.0 MB/);
+  assert.doesNotMatch(r.out, /clips\/hook\.mp4/);
+
+  rmSync(join(dir, 'public', 'clips', 'raw.mov'));
+  rmSync(join(dir, 'public', 'clips', 'long.mp4'));
+  writeFileSync(join(dir, 'public', 'LICENSES.txt'), '- footage/stock.mp4: Example library, licensed for paid ads\n', {flag: 'a'});
+  r = run('check-rules.mjs', dir);
+  assert.equal(r.code, 0, r.out);
+});
+
+test('the rules check refuses a public/ folder too big to zip under 50 MB', () => {
+  const dir = copy();
+  for (const n of [1, 2, 3]) writeFileSync(join(dir, 'public', 'clips', `c${n}.mp4`), Buffer.alloc(16 * MB));
+  const r = run('check-rules.mjs', dir);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /public\/ is 4\d\.\d MB; keep it under 45\.0 MB/);
+  assert.doesNotMatch(r.out, /a video file may be at most/);
+});
+
 test('the rules check refuses a font without its licence', () => {
   const dir = copy();
   rmSync(join(dir, 'public', 'fonts', 'poppins', 'OFL.txt'));

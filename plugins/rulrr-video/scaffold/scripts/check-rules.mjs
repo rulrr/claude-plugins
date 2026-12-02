@@ -9,10 +9,13 @@
 //   3. Every font file sits beside its licence (OFL.txt or LICENSE*) in its own folder.
 //   4. No unlicensed music: every audio file in public/ outside public/voice/ (the Lobby's voice
 //      clips) is named in public/LICENSES.txt with where it came from and its licence.
+//   5. Video (HM-3690) is .mp4 only: the Lobby's clips in public/clips/, anything else named in
+//      public/LICENSES.txt like music. Each file at most MAX_VIDEO_BYTES and all of public/ at
+//      most MAX_PUBLIC_BYTES, because clips do not compress and the bundle must zip under 50 MB.
 //
 // Usage: node scripts/check-rules.mjs [projectDir]
 
-import {existsSync, readdirSync, readFileSync} from 'node:fs';
+import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import {basename, dirname, extname, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -28,6 +31,10 @@ const NETWORK = [
 const SOURCE = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.css', '.json']);
 const FONT = new Set(['.ttf', '.otf', '.woff', '.woff2']);
 const AUDIO = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.oga', '.flac', '.opus', '.weba']);
+const VIDEO = new Set(['.mp4', '.webm', '.mov', '.m4v', '.mkv', '.avi']);
+export const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
+export const MAX_PUBLIC_BYTES = 45 * 1024 * 1024;
+const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
 
 const walk = (dir) =>
   existsSync(dir)
@@ -75,6 +82,21 @@ export function checkRules(root) {
       problems.push(`public/${rel} is not listed in public/LICENSES.txt; only music licensed for ads may ship`);
     }
   }
+
+  for (const file of files.filter((f) => VIDEO.has(extname(f).toLowerCase()))) {
+    const rel = relative(pub, file).split(sep).join('/');
+    const size = statSync(file).size;
+    if (extname(file).toLowerCase() !== '.mp4') {
+      problems.push(`public/${rel} is not an .mp4; the Lobby's clips are .mp4 (convert it, or leave it out)`);
+      continue;
+    }
+    if (size > MAX_VIDEO_BYTES) problems.push(`public/${rel} is ${mb(size)}; a video file may be at most ${mb(MAX_VIDEO_BYTES)}`);
+    if (!rel.startsWith('clips/') && !licences.includes(rel)) {
+      problems.push(`public/${rel} is not a Lobby clip in public/clips/ and is not listed in public/LICENSES.txt; only footage licensed for ads may ship`);
+    }
+  }
+  const total = files.reduce((n, f) => n + statSync(f).size, 0);
+  if (total > MAX_PUBLIC_BYTES) problems.push(`public/ is ${mb(total)}; keep it under ${mb(MAX_PUBLIC_BYTES)} so the bundle zips under 50 MB (use fewer or shorter clips)`);
   return problems;
 }
 
@@ -88,5 +110,5 @@ if (isMain) {
     for (const p of problems) console.error(`  - ${p}`);
     process.exit(1);
   }
-  console.log('Composition rules check passed: no network fetches, assets in public/, fonts and music licensed.');
+  console.log('Composition rules check passed: no network fetches, assets in public/, fonts, music and footage licensed, clips within size.');
 }

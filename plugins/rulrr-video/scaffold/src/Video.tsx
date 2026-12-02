@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Html5Audio, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Html5Audio, interpolate, OffthreadVideo, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Captions} from './Captions';
 import {MIXED_FONT} from './lib/fonts';
 import type {Format} from './lib/safe-zones';
@@ -24,8 +24,22 @@ const Headline: React.FC<{text: string; len: number}> = ({text, len}) => {
   );
 };
 
+// HM-3690: a Lobby clip fills the frame behind the words. A silent move starts with the scene; a
+// talking avatar starts after the lead, like a voice clip, so its speech end is the scene's.
+const SceneVideo: React.FC<{src: string; sound: boolean}> = ({src, sound}) => {
+  const video = <OffthreadVideo src={staticFile(src)} muted={!sound} style={{width: '100%', height: '100%', objectFit: 'cover'}} />;
+  return sound ? (
+    <Sequence from={LEAD_FRAMES}>
+      <AbsoluteFill>{video}</AbsoluteFill>
+    </Sequence>
+  ) : (
+    <AbsoluteFill>{video}</AbsoluteFill>
+  );
+};
+
 const SceneView: React.FC<{scene: Scene; format: Format; captions: boolean; len: number}> = ({scene, format, captions, len}) => (
   <AbsoluteFill>
+    {scene.video ? <SceneVideo src={scene.video} sound={Boolean(scene.videoSound)} /> : null}
     <SafeArea format={format} style={{justifyContent: 'center'}}>
       <Headline text={scene.headline} len={len} />
     </SafeArea>

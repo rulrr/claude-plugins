@@ -5,6 +5,9 @@ import type {VideoInput} from './lib/schema';
 //    (the same line in Urdu script, for the voice).
 // 2. Voice each scene with voice_generate, save the clip as public/voice/<id>.mp3, set clip to
 //    'voice/<id>.mp3' and speechEndMs to the speech end the tool reports.
+// 3. For a moving shot or a talking character, download the Lobby clip (video_clip or video_avatar)
+//    to public/clips/<name>.mp4 and set video to 'clips/<name>.mp4'. A talking avatar carries the
+//    voice: set videoSound to true and clip to null, and speechEndMs from its voice_generate line.
 // The example below is a placeholder until it is voiced: clips are null and speech ends are
 // estimates, so the Studio plays it silent with roughly the right timing.
 

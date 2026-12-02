@@ -32,7 +32,8 @@ server.
 Ask Claude for a video in plain words, for example "make a 20 second Reel for Karachi Biryani
 House with a male Urdu voice". The `make-video` skill takes it from there: the business and a
 goal, three Lobby scripts written in the background to pick from or revise (`video_script_goals`,
-`video_script`, `video_script_status`, `video_script_revise`), voice, timing, Studio preview, bundle, upload, render, and the draft in the
+`video_script`, `video_script_status`, `video_script_revise`), voice, characters, moving shots and talking avatars when asked for (`video_character`,
+`video_clip`, `video_avatar`, `video_clip_status`), timing, Studio preview, bundle, upload, render, and the draft in the
 Content Library. The business needs a creative room in the Lobby; `business_learn` builds one.
 
 ## What is inside
@@ -42,7 +43,7 @@ Content Library. The business needs a creative room in the Lobby; `business_lear
 | `skills/make-video/SKILL.md` | The method and the rules |
 | `scaffold/` | The project Claude copies for each video: Remotion 4.0.537 pinned with its lockfile, timing, caption and safe-zone helpers, OFL fonts with licences |
 | `scaffold/scripts/check-versions.mjs` | Fails when any Remotion package is not exactly 4.0.537 (runs before every bundle) |
-| `scaffold/scripts/check-rules.mjs` | Fails on network fetches in compositions, fonts without licences, unlicensed music |
+| `scaffold/scripts/check-rules.mjs` | Fails on network fetches in compositions, fonts without licences, unlicensed music or footage, video that is not .mp4, and clips too large for the bundle |
 | `scaffold/scripts/check-bundle.mjs` | Fails on a bundle the Lobby's video_site_commit would refuse |
 | `.mcp.json` | The Lobby connection |
 
