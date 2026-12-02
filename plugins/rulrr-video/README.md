@@ -1,8 +1,10 @@
 # rulrr-video
 
-Rulrr's Claude Code plugin for making voiced video ads (Video Studio, HM-3626). Claude writes the
-script and builds a Remotion 4.0.537 video on your computer and your Claude plan; the Lobby makes
-the voice and the render, and files the finished video in the Content Library as a draft.
+Rulrr's Claude Code plugin for making voiced video ads (Video Studio, HM-3626). The Lobby writes
+the script with its own film writer (HM-3681): three directions from what it learned about the
+business, fact-checked against it. Claude builds a Remotion 4.0.537 video from it on your computer
+and your Claude plan; the Lobby makes the voice and the render, and files the finished video in
+the Content Library as a draft.
 
 ## Install
 
@@ -27,9 +29,11 @@ server.
 
 ## Use
 
-Ask Claude for a video in plain words, for example "make a 20 second Reel for Pakistan home chefs
-with a male Urdu voice". The `make-video` skill takes it from there: script, voice, timing, Studio
-preview, bundle, upload, render, and the draft in the Content Library.
+Ask Claude for a video in plain words, for example "make a 20 second Reel for Karachi Biryani
+House with a male Urdu voice". The `make-video` skill takes it from there: the business and a
+goal, three Lobby scripts written in the background to pick from or revise (`video_script_goals`,
+`video_script`, `video_script_status`, `video_script_revise`), voice, timing, Studio preview, bundle, upload, render, and the draft in the
+Content Library. The business needs a creative room in the Lobby; `business_learn` builds one.
 
 ## What is inside
 

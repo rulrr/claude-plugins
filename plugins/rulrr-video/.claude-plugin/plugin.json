@@ -1,8 +1,8 @@
 {
   "name": "rulrr-video",
   "displayName": "Rulrr Video Studio",
-  "version": "0.1.1",
-  "description": "Make a voiced video ad with Remotion 4.0.537: script, Lobby voice clips timed to the speech, Studio preview, bundle, upload and render through the Lobby as a Content Library draft",
+  "version": "0.2.0",
+  "description": "Make a voiced video ad with Remotion 4.0.537: the Lobby's own script writer, Lobby voice clips timed to the speech, Studio preview, bundle, upload and render through the Lobby as a Content Library draft",
   "author": {
     "name": "Rulrr"
   },
