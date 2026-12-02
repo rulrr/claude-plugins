@@ -1,6 +1,6 @@
 ---
 name: make-video
-description: Make a voiced Rulrr video ad with Remotion 4.0.537 and the Lobby. Writes the script (Urdu script spoken, Roman Urdu on screen), voices each scene with the Lobby's voice_generate, times scenes to the measured speech end, previews in Remotion Studio, bundles, uploads and renders through the Lobby so the video lands in the Content Library as a draft.
+description: Make a voiced Rulrr video ad with Remotion 4.0.537 and the Lobby. Gets the script from the Lobby's own film writer (video_script, fact-checked against the business's room; Urdu script spoken, Roman Urdu on screen), voices each scene with the Lobby's voice_generate, times scenes to the measured speech end, previews in Remotion Studio, bundles, uploads and renders through the Lobby so the video lands in the Content Library as a draft.
 when_to_use: Use when someone asks for a video, Reel, Story or video ad for Rulrr or a Rulrr market, or wants to voice, preview, render or file a Remotion video through the Lobby.
 ---
 
@@ -13,8 +13,9 @@ video is a draft in the Content Library until a person approves it there. Nothin
 approves or spends ad money, and you never try to.
 
 The Lobby tools come from this plugin's `lobby` MCP server (https://lobby.rulrr.com/api/mcp):
-`voice_list`, `voice_generate`, `video_site_upload`, `video_site_commit`, `video_render`,
-`video_status`. The first call opens the person's browser to sign in to the Lobby; if a tool
+`video_script_goals`, `video_script`, `video_script_status`, `video_script_revise`, `voice_list`,
+`voice_generate`, `video_site_upload`, `video_site_commit`, `video_render`, `video_status`, and
+`query`, `room_read` and `business_learn` for the business. The first call opens the person's browser to sign in to the Lobby; if a tool
 answers unauthorized or forbidden, ask them to run `/mcp`, pick this plugin's `lobby` server and sign
 in again. They need the Lobby permission to make videos (content.video.create); an admin grants
 it. Read each tool's input schema before calling it: when a field below differs from the schema,
@@ -43,22 +44,69 @@ the schema wins.
 
 ## 1. Brief
 
-Ask, in one message, for what you do not already know: the goal and audience, the market, the
-format (9:16 Reel or Story, 4:5 feed, 1:1), the length (keep 15 to 30 seconds; the Lobby takes up
+Ask, in one message, for what you do not already know: the business the video is for, the goal
+and audience, the market, the format (9:16 Reel or Story, 4:5 feed, 1:1), the length (keep 15 to 30 seconds; the Lobby takes up
 to 90), the call to action, and the voice (gender, tone).
 
 ## 2. Script
 
-Write one scene per spoken line, usually 3 to 6 scenes. For each scene write three things:
+The Lobby writes the script, the same way it writes its own films: from what it learned about the
+business (its room), a goal from the playbook, three directions in parallel, and a fact-check that
+changes only claims the room does not support. You do not write the script yourself.
 
-- `headline`: the big line on screen, in Roman Urdu (English words mixed in as people say them).
-- `caption`: the Roman Urdu form of what the voice says, burned in for sound-off viewers.
-- `spoken`: the same line in Urdu script, exactly what the voice reads. The voice reads Urdu
-  script; Roman Urdu read aloud sounds wrong.
+1. Find the business. Ask which business the video is for if you do not know. Find its id
+   (`entityId`) with `query`, searching the businesses by name, and confirm the match with the
+   person when there is more than one. Then read it with `room_read`. If it has no room yet (or
+   `video_script` answers `room_not_learned`), build one with `business_learn` first and tell the
+   person it takes a few minutes.
+2. Pick a goal. Call `video_script_goals` with the business's `entityId` and offer the goals
+   (name, brief, default length) that fit the brief; use the goal's `id`.
+3. Call `video_script` with a fresh `requestId` (a new uuid), `entityId`, `goalId`, `seconds`
+   (the goal's default when the person has no length), and the person's `note` and `brief`
+   (`mustSay` lines said word for word, `avoid`, `audience`) when they gave them. Leave `language`
+   out for the market's own language (Urdu for Pakistan). It answers at once with a `jobId`: the
+   Lobby writes in the background, which takes a minute or two and spends its model budget.
+4. Call `video_script_status` with the `jobId` every 15 seconds until `state` is `done` (the
+   scripts are in the answer), `failed` (with the reason) or `stopped`. After a timeout or a
+   network error on any script call, check `video_script_status` (or call again with the same
+   `requestId`, which returns the same job); never start a second job for the same scripts. A
+   person has one script job writing at a time (`script_in_progress` names it: check its status)
+   and a daily number of them (`script_quota_reached`). A refusal or failure
+   (`model_budget_reached`, `script_quota_reached`, `forbidden`) is reported to the person as it
+   is; do not retry in a loop. `job_stop` stops a job the person no longer wants.
+5. Show the person all three scripts: each one's direction, idea, the beats as a table (time,
+   what we see, what is said, on-screen text) and `fixes`, what the fact-check changed. A script
+   with an `error` failed; say so and show the others.
+6. Let them pick one, or ask for changes. For changes call `video_script_revise` with a fresh
+   `requestId`, the `entityId`, the picked script (`direction` and `text`, or its `beats`) and
+   their note in `note`, follow its `jobId` with `video_script_status`, and show the revised
+   script. Ask `video_script` again only for new directions.
+7. Map the picked script into `src/script.ts`. Each script comes with `scenes` already mapped
+   from its beats, one scene per beat in order:
+   - `id`: `hook` for the first beat, `cta` for the last, `scene-2`, `scene-3` and so on between;
+   - `spoken`: the beat's `say` (what is said), with stage directions in round or square brackets
+     or between stars left out;
+   - `headline`: the beat's `text` (the on-screen text);
+   - `caption`: empty, because the writer does not give the Roman Urdu of what is said. When the
+     person wants burned-in captions, write the Roman Urdu of each spoken line letter for letter
+     (the same words, nothing added), show it to them, and set it only with their OK;
+   - `clip`: null and `speechEndMs`: the beat's length, until voicing sets both.
+   Use the `scenes` as given; do not change their words.
 
-For other markets use that market's language on both sides. Keep each spoken line under about 15
-words. Show the script as a table and get the person's OK before voicing, because voicing spends
-the company's ElevenLabs characters.
+Urdu: the voice reads Urdu script, and Roman Urdu read aloud sounds wrong, so every `spoken` line
+must be in Urdu script and every `headline` in Roman Urdu. The Lobby does not convert or invent
+words: each script reports `sayScript` and `textScript` (`arabic`, `latin`, `mixed`), `urduReady`,
+and `issues` naming each beat the scaffold would refuse, each spoken line with Latin words (only
+brand names such as Rulrr, Instagram and WhatsApp may stay in Latin letters) and each on-screen
+line with an Urdu-script word. When `urduReady` is false, show the person
+the flagged lines. Either revise with `video_script_revise` and a note such as "every spoken line
+in Urdu script, every on-screen line in Roman Urdu", or, with the person's OK on each line, write
+the same words in the other script letter for letter. Never voice a Roman Urdu line.
+
+Last, check the script against the copy rules above (no dashes, no price or trial that is not an
+approved claim, no customer personal data, each spoken line under about 15 words) and show any
+line that breaks one. Get the person's OK on the final script before voicing, because voicing
+spends the company's ElevenLabs characters.
 
 ## 3. Start the project
 
