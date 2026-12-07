@@ -17,6 +17,11 @@ const onScreen = (max: number) =>
     .max(max)
     .refine((s) => !DASHES.test(s), 'No em or en dashes in copy');
 
+// HM-4043: Lobby media put in by id (lobby-file:<id>, lobby-voice:<id> in video_render's inputProps) is copied
+// into the site by the Lobby and reaches the composition as lobby/<id>.<ext>, loaded with staticFile like any file.
+const LOBBY = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const inPublic = (folder: string, exts: string) => new RegExp(`^(${folder}/[a-z0-9][a-z0-9._-]*|lobby/${LOBBY})\\.(${exts})$`);
+
 export const sceneSchema = z.object({
   /** Short id, also the clip's file name: public/voice/<id>.mp3. */
   id: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/, 'Lowercase letters, digits and hyphens'),
@@ -35,7 +40,7 @@ export const sceneSchema = z.object({
   /** The clip inside public/, such as voice/hook.mp3. Null keeps the scene silent (before voicing). Never a URL. */
   clip: z
     .string()
-    .regex(/^voice\/[a-z0-9][a-z0-9._-]*\.(mp3|wav|m4a)$/, 'A file in public/voice/, never a URL')
+    .regex(inPublic('voice', 'mp3|wav|m4a'), 'A file in public/voice/ or a Lobby voice clip, never a URL')
     .nullable(),
   /**
    * A moving picture behind the scene (HM-3690): a Kling clip or talking avatar from the Lobby's
@@ -43,7 +48,16 @@ export const sceneSchema = z.object({
    */
   video: z
     .string()
-    .regex(/^clips\/[a-z0-9][a-z0-9._-]*\.mp4$/, 'An .mp4 in public/clips/, never a URL')
+    .regex(inPublic('clips', 'mp4'), 'An .mp4 in public/clips/ or a Lobby clip, never a URL')
+    .nullable()
+    .optional(),
+  /**
+   * A still behind the scene (HM-4043) when it has no video: a Lobby image (image_generate, a
+   * video_character still, a Library photo) or a picture in public/images/. Never a URL.
+   */
+  image: z
+    .string()
+    .regex(inPublic('images', 'png|jpg|jpeg|webp'), 'A picture in public/images/ or a Lobby image, never a URL')
     .nullable()
     .optional(),
   /** The video's own sound plays: a talking avatar carries the voice, so its scene has no clip. */
@@ -67,6 +81,7 @@ export const videoSchema = z
     const ids = new Set<string>();
     input.scenes.forEach((s, i) => {
       if (s.videoSound && !s.video) ctx.addIssue({code: 'custom', path: ['scenes', i, 'videoSound'], message: 'videoSound needs a video'});
+      if (s.image && s.video) ctx.addIssue({code: 'custom', path: ['scenes', i, 'image'], message: 'A scene shows a video or an image, not both'});
       if (s.videoSound && s.clip) ctx.addIssue({code: 'custom', path: ['scenes', i, 'clip'], message: 'A talking avatar carries its own voice: set clip to null'});
       if (ids.has(s.id)) ctx.addIssue({code: 'custom', path: ['scenes', i, 'id'], message: `Scene id ${s.id} is used twice`});
       ids.add(s.id);

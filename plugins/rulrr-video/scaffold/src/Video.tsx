@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Html5Audio, interpolate, OffthreadVideo, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Html5Audio, Img, interpolate, OffthreadVideo, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Captions} from './Captions';
 import {MIXED_FONT} from './lib/fonts';
 import type {Format} from './lib/safe-zones';
@@ -37,9 +37,20 @@ const SceneVideo: React.FC<{src: string; sound: boolean}> = ({src, sound}) => {
   );
 };
 
+// HM-4043: a still (a generated image, a character) fills the frame behind the words, with a slow push in.
+const SceneImage: React.FC<{src: string; len: number}> = ({src, len}) => {
+  const frame = useCurrentFrame();
+  const scale = interpolate(frame, [0, Math.max(1, len)], [1, 1.08], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  return (
+    <AbsoluteFill>
+      <Img src={staticFile(src)} style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${scale})`}} />
+    </AbsoluteFill>
+  );
+};
+
 const SceneView: React.FC<{scene: Scene; format: Format; captions: boolean; len: number}> = ({scene, format, captions, len}) => (
   <AbsoluteFill>
-    {scene.video ? <SceneVideo src={scene.video} sound={Boolean(scene.videoSound)} /> : null}
+    {scene.video ? <SceneVideo src={scene.video} sound={Boolean(scene.videoSound)} /> : scene.image ? <SceneImage src={scene.image} len={len} /> : null}
     <SafeArea format={format} style={{justifyContent: 'center'}}>
       <Headline text={scene.headline} len={len} />
     </SafeArea>
