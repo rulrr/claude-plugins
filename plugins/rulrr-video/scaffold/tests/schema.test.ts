@@ -43,3 +43,17 @@ test('a voice that runs past 90 seconds is refused', () => {
   const long = Array.from({length: 6}, (_, i) => ({...scene, id: `s${i}`, speechEndMs: 16_000}));
   assert.equal(videoSchema.safeParse({...script, scenes: long}).success, false);
 });
+
+test('HM-4043: Lobby media copied in by id plays from lobby/<id>, and a scene may stand on a still', () => {
+  const id = '10fb4d3f-1195-4625-82ff-1d188efd216a';
+  assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, video: `lobby/${id}.mp4`}]}).success, true);
+  assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, clip: `lobby/${id}.mp3`}]}).success, true);
+  for (const image of [`lobby/${id}.png`, `lobby/${id}.jpg`, `lobby/${id}.webp`, 'images/chef.png']) {
+    assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, image}]}).success, true, image);
+  }
+  for (const image of [`lobby-file:${id}`, `https://lobby.rulrr.com/api/video/files/${id}`, 'lobby/chef.png', `lobby/${id}.gif`, `../lobby/${id}.png`]) {
+    assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, image}]}).success, false, image);
+  }
+  assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, video: `lobby/${id}.png`}]}).success, false, 'a still is not a video');
+  assert.equal(videoSchema.safeParse({...script, scenes: [{...scene, image: 'images/a.png', video: 'clips/a.mp4'}]}).success, false, 'one or the other');
+});

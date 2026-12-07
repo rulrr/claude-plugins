@@ -15,7 +15,8 @@ approves or spends ad money, and you never try to.
 
 The Lobby tools come from this plugin's `lobby` MCP server (https://lobby.rulrr.com/api/mcp):
 `video_script_goals`, `video_script`, `video_script_status`, `video_script_revise`, `voice_list`,
-`voice_generate`, `video_character`, `video_clip`, `video_avatar`, `video_clip_status`,
+`voice_generate`, `image_generate`, `video_character`, `video_clip`, `video_avatar`,
+`video_clip_status`, `media_file`,
 `video_site_upload`, `video_site_commit`, `video_render`, `video_status`, and
 `query`, `room_read` and `business_learn` for the business. The first call opens the person's browser to sign in to the Lobby; if a tool
 answers unauthorized or forbidden, ask them to run `/mcp`, pick this plugin's `lobby` server and sign
@@ -30,7 +31,14 @@ the schema wins.
   upgrade` or add a caret range. `npm run check` fails on any drift.
 - No network fetches in compositions: no `fetch`, no remote URL, no Google Fonts, no remote
   images or audio. The render lane has no internet. Every asset lives in `public/` and is loaded
-  with `staticFile()`. Voice clips are saved into `public/voice/` and bundled.
+  with `staticFile()`.
+- Lobby media moves by id, never through this computer. Voice clips, characters, Kling clips,
+  talking avatars, `image_generate` images and Content Library files each come back with a `ref`
+  (`lobby-voice:<id>` or `lobby-file:<id>`). Put that ref in `video_render`'s `inputProps`; the
+  Lobby copies the file into the site and hands the composition `lobby/<id>.<ext>`, which it loads
+  with `staticFile()`. You do not download, bundle or upload Lobby media. `media_file` gives the
+  ref and a short link for any Lobby file id. Download a file only so a person can preview it in
+  the Studio.
 - Fonts are the bundled OFL fonts (Poppins, Noto Nastaliq Urdu) with their licences beside them.
   A new font goes in `public/fonts/<family>/` with its licence file, and only if its licence
   allows embedding in videos.
@@ -142,10 +150,12 @@ The scaffold gives you:
 2. Call `voice_generate` once per scene with the scene's `spoken` text and the chosen voice. It
    checks the balance, makes or reuses a cached clip, and answers with a download link, the
    clip's length, the speech end time and a speech-to-text check of the clip.
-3. Download each clip right away (the link is short lived) to `public/voice/<scene id>.mp3`:
-   `curl -fsS -o public/voice/<id>.mp3 "<download link>"`.
-4. In `src/script.ts` set the scene's `clip` to `'voice/<id>.mp3'` and `speechEndMs` to the
-   speech end the tool reported. Never use the file's length: it carries trailing silence.
+3. Keep each line's `ref` (`lobby-voice:<clipId>`) and speech end. In the props you render with
+   (step 10), set the scene's `clip` to that ref and `speechEndMs` to the speech end the tool
+   reported. Never use the file's length: it carries trailing silence.
+4. Only when a person will preview in the Studio: download the clip (the link is short lived) to
+   `public/voice/<scene id>.mp3` with `curl -fsS -o public/voice/<id>.mp3 "<download link>"` and
+   set `clip` in `src/script.ts` to `'voice/<id>.mp3'`.
 
 The speech-to-text check: compare the transcript with the line. When the tool flags a mismatch,
 the voice misread a word (on Dec 1 "bana" came out as "panah", shelter). Show the person the
@@ -166,7 +176,8 @@ person before each, and never make one they did not ask for.
    clothes, expression, what they do), and `entityId` for the business they work at, or `actorId`
    to reuse a film actor (`film_actors`). No real or famous people.
 2. A moving shot: call `video_clip` with a fresh `requestId`, an `imageFileId` (the character's
-   `fileId`, or a business photo from `room_read` that is real and has no lettering), `motion`
+   `fileId`, an `image_generate` image's `fileId`, or a business photo from `room_read` that is
+   real and has no lettering), `motion`
    (one or two English sentences on what moves) and `seconds` (5 or 10).
 3. A talking character: voice the line with `voice_generate` first, then call `video_avatar` with
    the character's `fileId` as `imageFileId`, the line's `clipId` as `voiceClipId`, and an optional
@@ -175,21 +186,26 @@ person before each, and never make one they did not ask for.
    `done` (a character in under a minute, a clip in five to ten), `failed` or `stopped`. After a
    timeout, check the status or ask again with the same `requestId`; never ask with a new one for
    the same thing, which would pay twice.
-5. Download right away (the link lasts 15 minutes; `video_clip_status` again gives a fresh one):
-   `curl -fsS -o public/clips/<name>.mp4 "<url>"`. A character still you want on screen as it is
-   goes to `public/characters/<name>.png`.
-6. In `src/script.ts` set the scene's `video` to `'clips/<name>.mp4'`. For a talking avatar also
-   set `videoSound` to true and `clip` to null (the avatar carries the voice), and keep the line's
-   `speechEndMs`. `Video.tsx` plays it with `<OffthreadVideo>` behind the words.
+5. When it is done, `video_clip_status` gives the result's `fileId` and `ref`
+   (`lobby-file:<fileId>`). In the props you render with, set the scene's `video` to that ref. For
+   a talking avatar also set `videoSound` to true and `clip` to null (the avatar carries the
+   voice), and keep the line's `speechEndMs`. `Video.tsx` plays it with `<OffthreadVideo>` behind
+   the words.
+6. A still on screen as it is (a character, an `image_generate` image, a Library photo): set the
+   scene's `image` to its ref; `Video.tsx` shows it behind the words with a slow push in. A scene
+   has a `video` or an `image`, not both.
+7. Only for a Studio preview: download with the `url` (15 minutes; ask again for a fresh one) into
+   `public/clips/<name>.mp4` or `public/images/<name>.png` and point `src/script.ts` at that path.
 
 Never ask for words, subtitles, captions or a logo in a prompt (`clip_prompt_has_text`): Kling
 draws them as gibberish, so words always go on in Remotion. A photo with lettering is refused
 (`clip_image_has_text`). `clip_quota_reached` and `model_budget_reached` are reported to the person
 as they are. `clip_provider_busy` means Kling is at its own limit: nothing was charged; ask again
 in a few minutes with a new `requestId`. A clip is a file for this video, never published: it
-reaches people only inside the rendered draft a person approves. `npm run check` takes `.mp4`
-files in `public/clips/` up to 20 MB each and all of `public/` up to 45 MB, so the bundle zips
-under 50 MB: use two or three short clips, not ten.
+reaches people only inside the rendered draft a person approves. Media passed by ref is not
+in the bundle, so it does not count against the 50 MB zip; a render takes at most 24 Lobby files.
+Clips you download for a preview count: `npm run check` takes `.mp4` files in `public/clips/` up
+to 20 MB each and all of `public/` up to 45 MB.
 
 ## 5. Timing
 
@@ -208,6 +224,9 @@ on screen. Animate with `spring` and `interpolate` from `remotion`. Images and l
 `public/` and load with `staticFile()`.
 
 ## 7. Preview in the Studio
+
+Only when a person wants to watch before it renders. With nobody watching, skip it: the render
+takes Lobby media by ref and needs nothing on this computer but the bundle.
 
 ```bash
 npm run studio
@@ -245,7 +264,12 @@ fix whatever they report, never skip them. Zip the contents of `build/`, not the
 ## 10. Render
 
 Call `video_render` with a fresh `requestId`, the site id, `compositionId` and `inputProps`, and
-nothing else. Always pass `compositionId`: the scaffold has one composition per format
+nothing else. `inputProps` is the whole script (`format`, `captions`, `scenes`) with every Lobby
+voice, clip and still given by its ref, for example
+`{"clip": "lobby-voice:<clipId>", "video": "lobby-file:<fileId>"}`. The Lobby checks each one is
+yours to use and copies it into the site before rendering; `site_media_not_found` or
+`site_media_type` names the ref it refused. The same site renders again with new refs, so a
+changed clip or still needs no new bundle. Always pass `compositionId`: the scaffold has one composition per format
 (`Video-9x16`, `Video-4x5` and `Video-1x1`), so leaving it out is refused with `composition_required`, which
 names the ids the site has. Never pass `market`, `voiceId`, `templateId`, `version` or `inputs`
 on a site render: those are for templates, and a market is refused with `market_not_for_site`
